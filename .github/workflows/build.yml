@@ -1,0 +1,45 @@
+name: APK Derle
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Android iskeletini olustur
+        run: flutter create --platforms=android --project-name cim_robot --org com.cimenerji .
+
+      - name: Izinleri ekle
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/><uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
+
+      - name: wifi_iot namespace duzeltmesi
+        run: |
+          for f in $HOME/.pub-cache/hosted/pub.dev/wifi_iot-*/android/build.gradle; do
+            if ! grep -q "namespace" "$f"; then
+              sed -i '0,/android {/s//android {\n    namespace "com.alternadom.wifiiot"/' "$f"
+            fi
+          done
+
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cim-robot-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
